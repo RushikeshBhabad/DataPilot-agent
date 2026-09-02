@@ -38,9 +38,17 @@ from dotenv import load_dotenv
 
 # --- LangChain ---
 try:
+    from langchain_groq import ChatGroq
+except ImportError:
+    ChatGroq = None
+
+try:
     from langchain_huggingface import HuggingFaceEndpoint, ChatHuggingFace
 except ImportError:
-    from langchain_community.llms import HuggingFaceEndpoint
+    try:
+        from langchain_community.llms import HuggingFaceEndpoint
+    except ImportError:
+        HuggingFaceEndpoint = None
     ChatHuggingFace = None
 
 from langchain_core.prompts import PromptTemplate
@@ -216,45 +224,60 @@ def _build_exec_namespace(df, include_visualization=False):
 # ════════════════════════════════════════════════════════════════
 
 def create_llm(temperature=None, max_tokens=None, model_id=None):
-    """Create HuggingFace LLM. Auto-detects provider task type.
+    """Create the configured LLM client.
 
-    Strategy:
-      1. Try HuggingFaceEndpoint with text-generation (works for most models).
-      2. If provider only supports chat (e.g. Groq), fall back to
-         ChatHuggingFace which uses the chat_completion API.
+    Preference order:
+      1. Groq via ChatGroq (recommended for this project)
+      2. Hugging Face fallback for compatibility
     """
-    api_key = os.getenv("HUGGINGFACEHUB_API_TOKEN") or os.getenv("HF_TOKEN")
+    groq_api_key = os.getenv("GROQ_API_KEY")
+    hf_api_key = os.getenv("HUGGINGFACEHUB_API_TOKEN") or os.getenv("HF_TOKEN")
+    api_key = groq_api_key or hf_api_key
     if not api_key:
-        raise ValueError("HUGGINGFACEHUB_API_TOKEN or HF_TOKEN not found in .env")
+        raise ValueError(
+            "Missing API key. Set GROQ_API_KEY in the environment or .env file."
+        )
 
     repo = model_id or DEFAULT_MODEL
     temp = max(float(temperature if temperature is not None else DEFAULT_TEMPERATURE), 0.01)
     token_limit = int(max_tokens if max_tokens is not None else DEFAULT_MAX_TOKENS)
     errors = []
 
-    # --- Attempt 1: plain text-generation endpoint ---
-    try:
-        llm = HuggingFaceEndpoint(
-            repo_id=repo,
-            task="text-generation",
-            max_new_tokens=token_limit,
-            temperature=temp,
-            huggingfacehub_api_token=api_key,
-        )
-        llm.invoke("Say OK")
-        return llm
-    except Exception as e:
-        errors.append(f"text-generation: {e}")
+    if groq_api_key and ChatGroq is not None:
+        try:
+            llm = ChatGroq(
+                model=repo,
+                groq_api_key=groq_api_key,
+                temperature=temp,
+                max_tokens=token_limit,
+            )
+            llm.invoke("Say OK")
+            return llm
+        except Exception as e:
+            raise ValueError(f"Model {repo} could not be loaded on Groq.\n{type(e).__name__}: {e}") from e
 
-    # --- Attempt 2: ChatHuggingFace (for Groq / chat-only providers) ---
-    if ChatHuggingFace is not None:
+    if hf_api_key and HuggingFaceEndpoint is not None:
+        try:
+            llm = HuggingFaceEndpoint(
+                repo_id=repo,
+                task="text-generation",
+                max_new_tokens=token_limit,
+                temperature=temp,
+                huggingfacehub_api_token=hf_api_key,
+            )
+            llm.invoke("Say OK")
+            return llm
+        except Exception as e:
+            errors.append(f"text-generation: {e}")
+
+    if hf_api_key and ChatHuggingFace is not None:
         try:
             endpoint = HuggingFaceEndpoint(
                 repo_id=repo,
                 task="conversational",
                 max_new_tokens=token_limit,
                 temperature=temp,
-                huggingfacehub_api_token=api_key,
+                huggingfacehub_api_token=hf_api_key,
             )
             llm = ChatHuggingFace(llm=endpoint)
             llm.invoke("Say OK")
@@ -447,7 +470,9 @@ def execute_viz_code(code, df):
         exec(code, ns)
         fig = plt.gcf()
         if fig.get_axes():
-            plt.tight_layout()
+            fig.set_size_inches(16, 9)
+            fig.set_dpi(140)
+            fig.tight_layout()
             return {"success": True, "figure": fig, "type": "plot"}
         plt.close(fig)
         return {"success": False, "error": "No plot created."}

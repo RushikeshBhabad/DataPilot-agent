@@ -31,6 +31,82 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+st.markdown(
+    """
+    <style>
+    :root {
+        --bg: #0b1220;
+        --panel: #121d2d;
+        --panel-soft: #1a2739;
+        --primary: #ff5d5d;
+        --primary-2: #ffb26b;
+        --text: #f3f6fb;
+        --muted: #aab8d1;
+        --accent: #5eead4;
+        --line: rgba(255,255,255,0.08);
+    }
+    html, body, [data-testid="stAppViewContainer"] {
+        background: linear-gradient(180deg, #0a0f1b 0%, #111b2a 100%);
+        color: var(--text);
+    }
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+        border-right: 1px solid var(--line);
+    }
+    [data-testid="stSidebar"] > div {
+        padding-top: 1rem;
+    }
+    .stButton > button {
+        background: linear-gradient(90deg, var(--primary), #ff7d7d);
+        color: white;
+        border: none;
+        border-radius: 0.75rem;
+        font-weight: 700;
+        box-shadow: 0 8px 24px rgba(255, 93, 93, 0.28);
+    }
+    .stButton > button:hover {
+        filter: brightness(1.05);
+    }
+    .stTabs [role="tablist"] {
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+    }
+    .stTabs [role="tab"] {
+        background: rgba(255,255,255,0.02);
+        border: 1px solid var(--line);
+        border-radius: 0.7rem 0.7rem 0 0;
+        padding: 0.6rem 0.9rem;
+        color: var(--muted);
+    }
+    .stTabs [role="tab"][aria-selected="true"] {
+        background: rgba(255, 93, 93, 0.12);
+        border-color: rgba(255, 93, 93, 0.4);
+        color: white;
+    }
+    .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 3rem;
+    }
+    .stDataFrame, .stCodeBlock, .stExpander {
+        background: rgba(15, 23, 42, 0.8);
+        border: 1px solid var(--line);
+        border-radius: 0.9rem;
+    }
+    .stExpander > div {
+        border: 1px solid var(--line);
+        border-radius: 0.9rem;
+    }
+    .css-1d391kg, .css-10trblm {
+        background: rgba(15, 23, 42, 0.9);
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        border-radius: 1rem;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 
 @st.cache_data(show_spinner=False)
 def load_uploaded_csv(file_name, file_bytes):
@@ -83,9 +159,12 @@ with st.sidebar:
             except Exception as e:
                 st.error(f"Error reading CSV: {e}")
 
+    if st.session_state.df is None:
+        st.caption("Tip: upload a CSV, then choose Initialize Agent.")
+
     st.markdown("---")
 
-    if st.button("🚀 Initialize Agent", type="primary", use_container_width=True):
+    if st.button("🚀 Initialize Agent", type="primary", width="stretch"):
         if st.session_state.df is None:
             st.warning("Upload a dataset first.")
         else:
@@ -114,6 +193,7 @@ with st.sidebar:
 
                 except Exception as e:
                     st.error(f"Init failed: {e}")
+                    st.caption("Set HUGGINGFACEHUB_API_TOKEN or HF_TOKEN in your environment before initializing the agent.")
 
     st.markdown("---")
 
@@ -169,17 +249,17 @@ tab_preview, tab_eda, tab_enterprise, tab_viz, tab_chat, tab_script = st.tabs([
 with tab_preview:
     st.subheader("Dataset Preview")
     n = st.slider("Rows to display", 5, min(200, len(df)), 20)
-    st.dataframe(df.head(n), use_container_width=True)
+    st.dataframe(df.head(n), width="stretch")
 
     c1, c2 = st.columns(2)
     with c1:
         st.subheader("Column Types")
         dtypes_df = df.dtypes.astype(str).reset_index()
         dtypes_df.columns = ["Column", "Type"]
-        st.dataframe(dtypes_df, use_container_width=True, hide_index=True)
+        st.dataframe(dtypes_df, width="stretch", hide_index=True)
     with c2:
         st.subheader("Quick Statistics")
-        st.dataframe(df.describe(include="all").T, use_container_width=True)
+        st.dataframe(df.describe(include="all").T, width="stretch")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -195,7 +275,7 @@ with tab_eda:
     if st.session_state.llm is None:
         st.warning("Initialize the agent first (sidebar).")
     else:
-        if st.button("🔍 Run Deep EDA", type="primary", use_container_width=True):
+        if st.button("🔍 Run Deep EDA", type="primary", width="stretch"):
             try:
                 with st.spinner("Profiling dataset..."):
                     profiling = st.session_state.profiling or profile_dataset(
@@ -293,7 +373,7 @@ with tab_enterprise:
     if st.session_state.llm is None:
         st.warning("Initialize the agent first (sidebar).")
     else:
-        if st.button("🏢 Run Enterprise EDA", type="primary", use_container_width=True):
+        if st.button("🏢 Run Enterprise EDA", type="primary", width="stretch"):
             progress_bar = st.progress(0, text="Starting enterprise analysis...")
 
             def _progress(msg):
@@ -380,7 +460,7 @@ with tab_enterprise:
                                     val_df = pd.DataFrame(val)
                                     if len(val_df) > 0:
                                         st.markdown(f"*{key}:*")
-                                        st.dataframe(val_df, use_container_width=True, hide_index=False)
+                                        st.dataframe(val_df, width="stretch", hide_index=False)
                                         continue
                                 except Exception:
                                     pass
@@ -388,7 +468,7 @@ with tab_enterprise:
                                     val_df = pd.DataFrame(val, index=[0])
                                     if len(val_df.columns) <= 20:
                                         st.markdown(f"*{key}:*")
-                                        st.dataframe(val_df, use_container_width=True, hide_index=True)
+                                        st.dataframe(val_df, width="stretch", hide_index=True)
                                         continue
                                 except Exception:
                                     pass
@@ -460,26 +540,25 @@ with tab_enterprise:
 # TAB 4: VISUALIZATIONS
 # ═══════════════════════════════════════════════════════════
 with tab_viz:
-    c1, c2 = st.columns([1, 1])
-
-    with c2:
-        custom_q = st.text_input("Custom plot:",
-                                 placeholder="e.g. scatter of age vs income colored by gender")
-        if st.button("🎨 Generate", use_container_width=True) and custom_q:
-            if st.session_state.viz_fn is None:
-                st.warning("Initialize agent first.")
+    custom_q = st.text_input(
+        "Custom plot:",
+        placeholder="e.g. scatter of age vs income colored by gender",
+    )
+    if st.button("🎨 Generate", width="stretch") and custom_q:
+        if st.session_state.viz_fn is None:
+            st.warning("Initialize agent first.")
+        else:
+            with st.spinner("Generating..."):
+                vr = st.session_state.viz_fn(custom_q, df)
+            if vr["success"]:
+                st.pyplot(vr["figure"], width="stretch")
+                with st.expander("Code"):
+                    st.code(vr.get("code", ""), language="python")
             else:
-                with st.spinner("Generating..."):
-                    vr = st.session_state.viz_fn(custom_q, df)
-                if vr["success"]:
-                    st.pyplot(vr["figure"])
-                    with st.expander("Code"):
-                        st.code(vr.get("code", ""), language="python")
-                else:
-                    st.error(f"Failed: {vr.get('error', 'Unknown')}")
-                    with st.expander("Logs"):
-                        for log in vr.get("logs", []):
-                            st.text(log)
+                st.error(f"Failed: {vr.get('error', 'Unknown')}")
+                with st.expander("Logs"):
+                    for log in vr.get("logs", []):
+                        st.text(log)
 
     # AI Viz Recommendations
     if st.session_state.viz_rec_fn:
@@ -520,7 +599,7 @@ with tab_chat:
                 if msg.get("content"):
                     st.markdown(msg["content"])
                 if msg.get("figure"):
-                    st.pyplot(msg["figure"])
+                    st.pyplot(msg["figure"], width="stretch")
                 if msg.get("code"):
                     with st.expander("Code"):
                         st.code(msg["code"], language="python")
@@ -599,7 +678,7 @@ with tab_chat:
                 vr = result.get("viz_result")
                 if vr:
                     if vr["success"]:
-                        st.pyplot(vr["figure"])
+                        st.pyplot(vr["figure"], width="stretch")
                         figure = vr["figure"]
                         code = code or vr.get("code", "")
                     else:
@@ -634,7 +713,7 @@ with tab_script:
     if st.session_state.llm is None:
         st.warning("Initialize agent first.")
     else:
-        if st.button("📝 Generate Script", type="primary", use_container_width=True):
+        if st.button("📝 Generate Script", type="primary", width="stretch"):
             with st.spinner("Generating..."):
                 try:
                     code = generate_eda_script(st.session_state.llm, df)

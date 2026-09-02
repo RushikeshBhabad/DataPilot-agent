@@ -58,6 +58,12 @@ class AgentCoreTests(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertIn("blocked", result["error"].lower())
 
+    def test_execute_viz_code_creates_wide_figure_for_streamlit(self):
+        result = agent.execute_viz_code("plt.figure(figsize=(12, 6)); df['b'].plot();", self.df)
+        self.assertTrue(result["success"])
+        self.assertGreaterEqual(result["figure"].get_size_inches()[0], 10)
+        self.assertGreaterEqual(result["figure"].get_size_inches()[1], 4)
+
     def test_enterprise_fallback_plan_is_data_aware(self):
         plan = agent.build_enterprise_fallback_plan(
             pd.DataFrame({"category": ["a", "b", "c"]})

@@ -30,9 +30,7 @@ streamlit run app.py
 ## Environment Variables
 
 ```bash
-HUGGINGFACEHUB_API_TOKEN=your_token_here
-# or
-HF_TOKEN=your_token_here
+GROQ_API_KEY=your_groq_key_here
 
 LLM_MODEL_ID=openai/gpt-oss-120b
 LLM_TEMPERATURE=0.2
